@@ -1,0 +1,75 @@
+# =============================================================================
+# Waypoints & Trajectory for UAV Cargo Delivery Mission (E-task)
+# Coordinate system: Local NED (FAST-LIO2 /Odometry frame)
+# Heights are in meters, yaw in radians
+# =============================================================================
+
+# ---- Legacy waypoints (for position-setpoint mode) ----
+waypoints:
+  - { x: 2.0,  y: 0.0,  z: 0.8,  yaw: 0.0 }   # Waypoint 1: forward 2m
+  - { x: 4.0,  y: 0.0,  z: 0.8,  yaw: 0.0 }   # Waypoint 2: forward 4m
+  - { x: 4.0,  y: 2.0,  z: 0.8,  yaw: 1.57 }  # Waypoint 3: right 2m, yaw 90°
+  - { x: 4.0,  y: 4.0,  z: 0.8,  yaw: 1.57 }  # Waypoint 4: right 4m
+  - { x: 2.0,  y: 4.0,  z: 0.8,  yaw: 3.14 }  # Waypoint 5: back to center
+  - { x: 0.0,  y: 4.0,  z: 0.8,  yaw: 3.14 }  # Waypoint 6: back to start line
+  - { x: 0.0,  y: 2.0,  z: 0.8,  yaw: -1.57 } # Waypoint 7: left 2m
+  - { x: 0.0,  y: 0.0,  z: 0.8,  yaw: 0.0 }   # Waypoint 8: back to origin (DROP zone)
+
+# ---- Dense fitted trajectory (for PathFollower velocity mode) ----
+# Points are interpolated every ~0.5m along the 4m x 4m rectangular path.
+trajectory:
+  points:
+    # Leg 1: origin → x=0 to x=4, y=0
+    - { x: 0.0,  y: 0.0,  z: 0.8 }
+    - { x: 0.5,  y: 0.0,  z: 0.8 }
+    - { x: 1.0,  y: 0.0,  z: 0.8 }
+    - { x: 1.5,  y: 0.0,  z: 0.8 }
+    - { x: 2.0,  y: 0.0,  z: 0.8 }
+    - { x: 2.5,  y: 0.0,  z: 0.8 }
+    - { x: 3.0,  y: 0.0,  z: 0.8 }
+    - { x: 3.5,  y: 0.0,  z: 0.8 }
+    - { x: 4.0,  y: 0.0,  z: 0.8 }
+
+    # Leg 2: y=0 to y=4, x=4
+    - { x: 4.0,  y: 0.5,  z: 0.8 }
+    - { x: 4.0,  y: 1.0,  z: 0.8 }
+    - { x: 4.0,  y: 1.5,  z: 0.8 }
+    - { x: 4.0,  y: 2.0,  z: 0.8 }
+    - { x: 4.0,  y: 2.5,  z: 0.8 }
+    - { x: 4.0,  y: 3.0,  z: 0.8 }
+    - { x: 4.0,  y: 3.5,  z: 0.8 }
+    - { x: 4.0,  y: 4.0,  z: 0.8 }
+
+    # Leg 3: x=4 to x=0, y=4
+    - { x: 3.5,  y: 4.0,  z: 0.8 }
+    - { x: 3.0,  y: 4.0,  z: 0.8 }
+    - { x: 2.5,  y: 4.0,  z: 0.8 }
+    - { x: 2.0,  y: 4.0,  z: 0.8 }
+    - { x: 1.5,  y: 4.0,  z: 0.8 }
+    - { x: 1.0,  y: 4.0,  z: 0.8 }
+    - { x: 0.5,  y: 4.0,  z: 0.8 }
+    - { x: 0.0,  y: 4.0,  z: 0.8 }
+
+    # Leg 4: y=4 to y=0, x=0 (back to drop zone)
+    - { x: 0.0,  y: 3.5,  z: 0.8 }
+    - { x: 0.0,  y: 3.0,  z: 0.8 }
+    - { x: 0.0,  y: 2.5,  z: 0.8 }
+    - { x: 0.0,  y: 2.0,  z: 0.8 }
+    - { x: 0.0,  y: 1.5,  z: 0.8 }
+    - { x: 0.0,  y: 1.0,  z: 0.8 }
+    - { x: 0.0,  y: 0.5,  z: 0.8 }
+    - { x: 0.0,  y: 0.0,  z: 0.8 }
+
+# ---- Drop Zone (cargo release point) ----
+drop_zone: { x: 0.0, y: 0.0, z: 0.8 }
+
+# ---- Control Parameters (PathFollower) ----
+control:
+  cruise_speed: 2.0          # m/s, nominal cruising speed
+  look_ahead_distance: 1.5   # m, Pure Pursuit look-ahead
+  deceleration_radius: 2.0   # m, start slowing down when this close to drop zone
+  min_speed: 0.5             # m/s, minimum speed at drop zone (slow approach)
+
+# ---- PID Tuning (z-axis) ----
+pid:
+  z: { kp: 2.0, ki: 0.1, kd: 0.5 }

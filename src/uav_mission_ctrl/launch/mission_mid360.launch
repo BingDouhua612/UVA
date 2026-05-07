@@ -1,0 +1,128 @@
+<launch>
+  <!-- ================================================================== -->
+  <!-- ONE-CLICK LAUNCH: UAV Cargo Delivery Mission (E-task)             -->
+  <!--                                                                   -->
+  <!-- Launches (in order):                                              -->
+  <!--   1. Livox MID-360 LiDAR driver                                   -->
+  <!--   2. FAST-LIO2 SLAM (odometry /Odometry)                          -->
+  <!--   3. odom_adapter   (bridges /Odometry → /mavros/vision_pose/pose)-->
+  <!--   4. MAVROS          (PX4 communication via serial)                -->
+  <!--   5. Mission Manager (FSM: IDLE→TAKEOFF→CRUISE→DROP→LAND)         -->
+  <!--   6. RViz (optional)                                              -->
+  <!-- ================================================================== -->
+
+  <!-- ==================== ARGUMENTS ==================== -->
+  <arg name="rviz"              default="true" />
+
+  <!-- LiDAR filter params (passed to FAST-LIO2) -->
+  <arg name="point_filter_num"  default="3" />
+  <arg name="feature_extract"   default="0" />
+  <arg name="max_iteration"     default="3" />
+
+  <!-- MAVROS serial port (PX4 connected via USB) -->
+  <arg name="fcu_url"           default="/dev/ttyACM0:57600" />
+
+  <!-- Whether to auto-start mission (set false to wait for /mission_start topic) -->
+  <arg name="auto_start"        default="false" />
+
+  <!-- ==================== 1. Livox MID-360 Driver ==================== -->
+  <include file="$(find livox_ros_driver2)/launch_ROS1/msg_mid360.launch">
+    <arg name="rviz" value="false" />
+  </include>
+
+  <!-- ==================== 2. FAST-LIO2 SLAM ==================== -->
+  <rosparam command="load" file="$(find fast_lio)/config/mid360.yaml" />
+  <param name="feature_extract_enable" type="bool"  value="$(arg feature_extract)"/>
+  <param name="point_filter_num"       type="int"   value="$(arg point_filter_num)"/>
+  <param name="max_iteration"          type="int"   value="$(arg max_iteration)"/>
+  <param name="filter_size_surf"       type="double" value="0.5" />
+  <param name="filter_size_map"        type="double" value="0.5" />
+  <param name="cube_side_length"       type="double" value="1000" />
+  <param name="runtime_pos_log_enable" type="bool"   value="0" />
+
+  <node pkg="fast_lio" type="fastlio_mapping" name="laserMapping" output="screen" />
+
+  <!-- ==================== 3. Odometry Adapter (FAST-LIO2 → MAVROS vision_pose) === -->
+  <node pkg="uav_mission_ctrl" type="odom_adapter" name="odom_adapter" output="screen">
+    <param name="input_odom_topic" type="string" value="/Odometry" />
+    <param name="output_pose_topic" type="string" value="/mavros/vision_pose/pose" />
+    <param name="output_cov_topic"  type="string" value="/mavros/vision_pose/odom_covariance" />
+    <param name="frame_id"         type="string" value="map" />
+    <param name="pub_rate"         type="double" value="50.0" />
+  </node>
+
+  <!-- ==================== 4. MAVROS (PX4 Companion) ==================== -->
+  <!--
+    Important: Ensure PX4 parameters are set for external vision:
+      EKF2_AID_MASK = 245 (GPS + vision position + vision yaw)
+      EKF2_HGT_MODE = "Vision" (use vision height)
+      EKF2_EV_CTRL  = 7 (external vision position + yaw fusion)
+      EKF2_EV_DELAY = 0.0
+
+    These can be set via QGroundControl or the MAVROS param set service.
+  -->
+  <include file="$(find mavros)/launch/px4.launch">
+    <!-- Use the user-specified FCU serial port -->
+    <arg name="fcu_url"        value="$(arg fcu_url)" />
+    <arg name="gcs_url"        value="" />
+    <arg name="tgt_system"     value="1" />
+    <arg name="tgt_component"  value="1" />
+    <arg name="log_output"     value="screen" />
+    <arg name="fcu_protocol"   value="v2.0" />
+    <arg name="respawn_mavros" value="true" />
+  </include>
+
+  <!-- ==================== 5. Mission Manager (FSM controller) ====================
+       Starting the mission manager a few seconds after FAST-LIO2 and odom_adapter
+       ensures PX4 already has a stable vision_pose stream before any arming attempt.
+       The IDLE state will also wait for odometry before proceeding.
+  -->
+  <group>
+    <!--
+      "sleep 3" gives FAST-LIO2 time to initialize, produce the first /Odometry
+      message, and odom_adapter time to relay it to /mavros/vision_pose/pose.
+      Without this delay, the user might arm/OFFBOARD before PX4 has vision data.
+    -->
+    <node pkg="uav_mission_ctrl" type="mission_manager" name="mission_manager"
+          launch-prefix="bash -c 'sleep 3; exec "$0"'" output="screen">
+
+      <!-- FSM Parameters -->
+      <param name="takeoff_altitude"  type="double" value="0.8" />
+      <param name="hover_duration"    type="double" value="3.0" />
+      <param name="waypoint_radius"   type="double" value="0.3" />
+      <param name="landing_altitude"  type="double" value="0.1" />
+      <param name="control_rate"      type="double" value="20.0" />
+      <param name="max_setpoint_age"  type="double" value="1.0" />
+
+      <!-- Odometry source (same as FAST-LIO2 output) -->
+      <param name="odom_topic"       type="string" value="/Odometry" />
+
+      <!-- Waypoint / trajectory file -->
+      <param name="waypoint_file"    type="string"
+             value="$(find uav_mission_ctrl)/config/waypoints.yaml" />
+    </node>
+  </group>
+
+  <!-- ==================== 6. RViz (optional) ==================== -->
+  <group if="$(arg rviz)">
+    <node launch-prefix="nice" pkg="rviz" type="rviz" name="rviz"
+          args="-d $(find fast_lio)/rviz_cfg/loam_livox.rviz" />
+  </group>
+
+  <!-- ==================== Notes ====================
+    ▼ How to fly (one-click start ▲ + manual arming):
+
+    1. Connect PX4 flight controller via USB → power on the drone.
+    2. Run this launch file (one-click):
+         roslaunch uav_mission_ctrl mission_mid360.launch
+    3. Wait ~5 seconds for FAST-LIO2 to initialize and MAVROS to connect.
+       You should see:
+         - [odom_adapter] Published pose: (x, y, z)
+         - [MissionManager] Waiting for odometry ... → Waiting for mission_start signal
+    4. In QGroundControl (or via RC transmitter):
+       a. Arm the drone.
+       b. Switch to OFFBOARD mode.
+    5. The FSM will detect OFFBOARD + armed and immediately execute:
+         IDLE → TAKEOFF → HOVER_READY → CRUISE → DROP → LAND
+  -->
+</launch>

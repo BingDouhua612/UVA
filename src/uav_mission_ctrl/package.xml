@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>uav_mission_ctrl</name>
+  <version>0.1.0</version>
+  <description>
+    Mission control package for UAV cargo delivery (E-task).
+    Implements FSM: IDLE -> TAKEOFF -> HOVER_READY -> CRUISE -> DROP -> LAND.
+    Uses FAST-LIO2 /Odometry for localization and MAVROS for PX4 control.
+  </description>
+
+  <maintainer email="user@example.com">user</maintainer>
+  <license>BSD</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <build_depend>roscpp</build_depend>
+  <build_depend>mavros_msgs</build_depend>
+  <build_depend>geometry_msgs</build_depend>
+  <build_depend>nav_msgs</build_depend>
+  <build_depend>std_msgs</build_depend>
+
+  <build_export_depend>roscpp</build_export_depend>
+  <build_export_depend>mavros_msgs</build_export_depend>
+  <build_export_depend>geometry_msgs</build_export_depend>
+  <build_export_depend>nav_msgs</build_export_depend>
+  <build_export_depend>std_msgs</build_export_depend>
+
+  <exec_depend>roscpp</exec_depend>
+  <exec_depend>mavros_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+
+  <export>
+  </export>
+</package>
